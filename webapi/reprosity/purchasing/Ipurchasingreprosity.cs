@@ -20,6 +20,9 @@ namespace webapi.reprosity.purchasing
         Task<SupplierInvoice> GetSupplierInvoice(int id);
         Task  addpayment(SupplierPayment supplierPayment);
         Task<Supplier> getsupplierdetails(int id);
+        Task<SupplierInvoice> getorderinvoice(int orderid);
+        Task<List<purchasingorderitems>> getpurchasingorderitems(int orderid);
+        Task<List<SupplierPayment>> getpayments(int invoiceid);
     }
 
 }

@@ -6,6 +6,7 @@ using webapi.models;
 using webapi.models.employees;
 using webapi.models.sales;
 using webapi.reprosity;
+using webapi.reprosity.purchasing;
 using webapi.reprosity.salesrepo;
 
 namespace webapi.Controllers
@@ -14,159 +15,17 @@ namespace webapi.Controllers
     [ApiController]
     public class SalesController : ControllerBase
     {
+        private readonly IPurchasingRepository supplierrepo;
         private readonly ISalesOrderRepository _salesOrderRepository;
         private readonly Iproductreprosity _productRepository;
 
-        public SalesController(ISalesOrderRepository salesOrderRepository, Iproductreprosity productRepository)
+        public SalesController(IPurchasingRepository _supplierrepo,ISalesOrderRepository salesOrderRepository, Iproductreprosity productRepository)
         {
+            supplierrepo = _supplierrepo;
             _salesOrderRepository = salesOrderRepository;
             _productRepository = productRepository;
         }
-
-        [HttpPost("createorder")]
-        public async Task<IActionResult> CreateInitialOrder()
-        {
-            try
-            {
-                var order = new salesorder
-                {
-                    saler_name = "",
-                    totalamount = 0,
-                    orderitems = new List<orderitems>(),
-                    date = DateTime.Now
-                };
-
-                await _salesOrderRepository.AddSalesOrder(order);
-                await _salesOrderRepository.SaveChangesAsync();
-
-                return Ok(order.id);
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Error creating order: {ex.Message}");
-            }
-        }
-
-        [HttpPost("addproduct")]
-        public async Task<IActionResult> AddProduct(orderitemdto dto)
-        {
-            try
-            {
-                var order = await _salesOrderRepository.GetSalesOrderByIdAsync(dto.orderid);
-                if (order == null) return BadRequest("Order not found");
-
-                var product = await _productRepository.GetProductByIdAsync(dto.product_id);
-                if (product == null) return BadRequest("Product not found");
-
-                if (product.quantitystock < dto.quantity)
-                    return BadRequest("Not enough stock");
-
-                var orderItem = new orderitems
-                {
-                    quantity = dto.quantity,
-                    product_id = dto.product_id,
-                    product_name = product.name,
-                    price = product.price,
-                    order_id = dto.orderid
-                };
-
-                order.orderitems.Add(orderItem);
-                order.totalamount += product.price * dto.quantity;
-                product.quantitystock -= dto.quantity;
-
-                await _salesOrderRepository.AddOrderItemInOrder(orderItem);
-                await _salesOrderRepository.SaveChangesAsync();
-
-                return Ok();
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Error adding product: {ex.Message}");
-            }
-        }
-
-        [HttpPost("customer")]
-        public async Task<IActionResult> CustomerDetails(cutomerdto dto)
-        {
-            try
-            {
-                var order = await _salesOrderRepository.GetSalesOrderByIdAsync(dto.orderid);
-                if (order == null) return BadRequest("Order not found");
-
-                var customer = await _salesOrderRepository.FindCustomerAsync(dto.phone);
-                if (customer == null)
-                {
-                    customer = new customers
-                    {
-                        totalpay = order.totalamount,
-                        phone = dto.phone,
-                        name = dto.name,
-                        salesorders = new List<salesorder>()
-                    };
-                    await _salesOrderRepository.CreateCustomer(customer);
-                }
-                else
-                {
-                    customer.totalpay += order.totalamount;
-                    customer.salesorders ??= new List<salesorder>();
-                }
-
-                var employee = await _salesOrderRepository.GetEmployeeAsync(dto.salerid);
-                if (employee == null) return NotFound("Employee not found");
-
-                // تجهيز بيانات المرتب والعمولة
-                int month = DateTime.UtcNow.Month;
-                int year = DateTime.UtcNow.Year;
-                var payroll = employee.payRolly.FirstOrDefault(p => p.month == month && p.year == year);
-
-                if (payroll == null)
-                {
-                    payroll = new EmployeesPayRolly
-                    {
-                        employeeid = employee.id,
-                        FullName = employee.fullname,
-                        JobTitle = "saler",
-                        BasicSalary = employee.salary,
-                        month = month,
-                        year = year,
-                        totalsale = order.totalamount,
-                        comection = order.totalamount * 0.01m, // 1% عمولة
-                        salarypure = employee.salary + (order.totalamount * 0.01m),
-                        salesorders = new List<salesorder> { order }
-                    };
-                    employee.payRolly.Add(payroll);
-                }
-                else
-                {
-                    payroll.totalsale += order.totalamount;
-                    payroll.comection += order.totalamount * 0.01m;
-                    payroll.salarypure = payroll.BasicSalary + payroll.comection + (payroll.bonus ?? 0) - (payroll.discount ?? 0);
-                    payroll.salesorders ??= new List<salesorder>();
-                    payroll.salesorders.Add(order);
-                }
-
-                order.saler_name = employee.fullname;
-                order.saler_id = dto.salerid;
-                order.customer_id = customer.id;
-                customer.salesorders.Add(order);
-
-                await _salesOrderRepository.SaveChangesAsync();
-
-                return Ok(new
-                {
-                    Employee = employee.fullname,
-                    TotalSales = payroll.totalsale,
-                    Commission = payroll.comection,
-                    SalaryPure = payroll.salarypure
-                });
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Error handling customer details: {ex.Message}");
-            }
-        }
-
-        [HttpGet]
+       [HttpGet]
         public async Task<IActionResult> SearchOfCustomers(string phone)
         {
             try
@@ -182,7 +41,7 @@ namespace webapi.Controllers
             }
         }
 
-        [HttpGet("{id:int}")]
+        [HttpGet("{id:int}/customerorders")]
         public async Task<IActionResult> CustomerOrders(int id)
         {
             try
@@ -285,5 +144,150 @@ namespace webapi.Controllers
                 return StatusCode(500, $"Error fetching year sales: {ex.Message}");
             }
         }
+        //------------------------------------------------------------------------------------------------------------
+        //------------------------------------------------------------------------------------------------------------
+        [HttpPost("createsaleorder")]
+        public async Task<IActionResult> CreateSaleOrder([FromBody] saleorderdto dto)
+        {
+            if (!ModelState.IsValid) return BadRequest();
+
+            using var transaction = await supplierrepo.BeginTransactionAsync();
+            try
+            {
+                var employee = await _salesOrderRepository.GetEmployeeAsync(dto.saler_id);
+                if (employee == null)
+                {
+                    return NotFound("employee is not found");
+                }
+                var exitorderitems = new List<itemsdata>();
+                foreach (var item in dto.items)
+                {
+                    var product = await _productRepository.GetProductByIdAsync(item.product_id);
+                    if (product==null)
+                    {
+                        return BadRequest($"{item.product_id} is not found");
+                    }
+                    else
+                    {
+                        if (product.quantitystock >= item.quantity)
+                        {
+                            product.quantitystock -= item.quantity;
+                            exitorderitems.Add(new itemsdata { quantity = item.quantity, productid = product.id, price = product.price, productname = product.name });
+                        }
+                        else
+                        {
+                            return BadRequest("stockquantity is not enogth");
+                        }
+                    }
+                }
+                var neworder = new salesorder
+                {
+                    date = dto.date,
+                    saler_id = employee.id,
+                    saler_name = employee.fullname,
+                    orderitems = exitorderitems.Select(i => new orderitems
+                    {
+                        product_id = i.productid,
+                        price = i.price,
+                        quantity = i.quantity,
+                        product_name = i.productname,
+                    }).ToList(),
+                    totalamount = exitorderitems.Sum(i => (i.price*i.quantity)),
+                };
+
+                await _salesOrderRepository.AddSalesOrder(neworder);
+                await _salesOrderRepository.SaveChangesAsync();
+                var customerdto = new cutomerdto
+                {
+                    name = dto.customerdetails.name,
+                    phone = dto.customerdetails.phone,
+                    salerid = employee.id,
+                    orderid = neworder.id
+                };
+
+                // 🔹 هنا بندخل الـ Service Method الجديدة
+                await HandleCustomerDetailsAsync(customerdto);
+
+                // SaveChanges مرة واحدة تكفي (لو عايز تتأكد إن كل حاجة محفوظة)
+                await _salesOrderRepository.SaveChangesAsync();
+              //  await _productRepository.SaveChangesAsync();
+
+                await transaction.CommitAsync();
+
+                return Ok(new
+                {
+                    OrderId = neworder.id,
+                    TotalAmount = neworder.totalamount
+                });
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                return StatusCode(500, $"Error occurred: {ex.Message}");
+            }
+        }
+
+        //------------------------------------------------------------------------------------------------------------
+        // Service Method (مش HttpPost)
+        private async Task HandleCustomerDetailsAsync(cutomerdto dto)
+        {
+            var order = await _salesOrderRepository.GetSalesOrderByIdAsync(dto.orderid);
+            if (order == null) throw new Exception("Order not found");
+
+            var customer = await _salesOrderRepository.FindCustomerAsync(dto.phone);
+            if (customer == null)
+            {
+                customer = new customers
+                {
+                    totalpay = order.totalamount,
+                    phone = dto.phone,
+                    name = dto.name,
+                    salesorders = new List<salesorder>()
+                };
+                await _salesOrderRepository.CreateCustomer(customer);
+            }
+            else
+            {
+                customer.totalpay += order.totalamount;
+                customer.salesorders ??= new List<salesorder>();
+            }
+
+            var employee = await _salesOrderRepository.GetEmployeeAsync(dto.salerid);
+
+            int month = DateTime.UtcNow.Month;
+            int year = DateTime.UtcNow.Year;
+            var payroll = employee.payRolly.FirstOrDefault(p => p.month == month && p.year == year);
+
+            if (payroll == null)
+            {
+                payroll = new EmployeesPayRolly
+                {
+                    employeeid = employee.id,
+                    FullName = employee.fullname,
+                    JobTitle = "saler",
+                    BasicSalary = employee.salary,
+                    month = month,
+                    year = year,
+                    totalsale = order.totalamount,
+                    comection = order.totalamount * 0.01m, // 1% عمولة
+                    salarypure = employee.salary + (order.totalamount * 0.01m),
+                    salesorders = new List<salesorder> { order }
+                };
+                employee.payRolly.Add(payroll);
+            }
+            else
+            {
+                payroll.totalsale += order.totalamount;
+                payroll.comection += order.totalamount * 0.01m;
+                payroll.salarypure = payroll.BasicSalary + payroll.comection + (payroll.bonus ?? 0) - (payroll.discount ?? 0);
+                payroll.salesorders ??= new List<salesorder>();
+                payroll.salesorders.Add(order);
+            }
+
+            customer.salesorders.Add(order);
+        }
+
+        
     }
-}
+
+} 

@@ -1,5 +1,6 @@
 ﻿
 using Microsoft.EntityFrameworkCore;
+using System.Threading.Tasks;
 using webapi.models;
 using webapi.models.employees;
 using webapi.models.sales;
@@ -121,7 +122,11 @@ namespace webapi.reprosity.salesrepo
         {
             return await _context.customers.FirstOrDefaultAsync(c => c.phone == phone);
         }
-
+        //public async Task<IEnumerable<Product>> getsomeofproducts(List<int?> ids)
+        //{
+          //  var result = await _context.products.Where(p=>ids.Contains(p.id)).ToListAsync();
+            //return result;  
+        //}
         public async Task SaveChangesAsync()
         {
             await _context.SaveChangesAsync();

@@ -37,7 +37,17 @@ namespace webapi.reprosity.purchasing
         }
         public async Task<Supplier> getsupplierdetails(int id)
         {
-            var result = await _context.Suppliers.Include(s=>s.purchasingOrders).Include(s=>s.Invoices).FirstOrDefaultAsync(x => x.Id == id);
+            var result = await _context.Suppliers.Include(s=>s.purchasingOrders).FirstOrDefaultAsync(x => x.Id == id);
+            return result;
+        }
+        public async Task<SupplierInvoice> getorderinvoice(int orderid)
+        {
+            var result = await _context.SuppliersInvoices.Include(i=>i.PurchasingOrder).FirstOrDefaultAsync(i=>i.orderid==orderid);
+            return result;
+        }
+        public async Task<List<purchasingorderitems>> getpurchasingorderitems(int orderid)
+        {
+            var result =await _context.purchasingorderitems.Where(i => i.order_id == orderid).ToListAsync();
             return result;
         }
         public async Task<Supplier?> AddAsync(SupplierDto dto)
@@ -103,6 +113,11 @@ namespace webapi.reprosity.purchasing
         public async Task addpayment(SupplierPayment supplierPayment)
         {
             await _context.SuppliersPayments.AddAsync(supplierPayment);
+        }
+        public async Task<List<SupplierPayment>> getpayments(int invoiceid)
+        {
+            var result = await _context.SuppliersPayments.Where(i => i.SupplierInvoiceId == invoiceid).ToListAsync();
+            return result;
         }
     }
 }

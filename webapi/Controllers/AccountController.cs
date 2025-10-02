@@ -53,6 +53,11 @@ namespace webapi.Controllers
         {
             if (ModelState.IsValid==true)
             {
+                var currentemail = await Usermanager.FindByEmailAsync(registerdto.email);
+                if (currentemail!=null)
+                {
+                    return BadRequest("this email is found");
+                }
                 applicationuser appuser = new applicationuser();
                 appuser.UserName = registerdto.username;
                 appuser.Email = registerdto.email;
@@ -61,7 +66,7 @@ namespace webapi.Controllers
                 var result = await Usermanager.CreateAsync(appuser,registerdto.password);
                 if (result.Succeeded)
                 {
-                    await Usermanager.AddToRoleAsync(appuser, "admin"); 
+                    await Usermanager.AddToRoleAsync(appuser, "user"); 
                     return await createtoken(appuser);
                 }
                 return BadRequest(result.Errors.FirstOrDefault());

@@ -43,22 +43,41 @@ namespace webapi.models
                 .WithMany(c => c.products)
                 .HasForeignKey(p => p.cat_id)
                 .OnDelete(DeleteBehavior.Restrict);
-            modelBuilder.Entity<salesorder>()
-        .HasOne(s => s.employee)
-        .WithMany() 
-        .HasForeignKey(s => s.saler_id)
-        .OnDelete(DeleteBehavior.Restrict);
+            //   modelBuilder.Entity<salesorder>()
+            //.HasOne(s => s.employee)
+            //.WithMany() 
+            //.HasForeignKey(s => s.saler_id)
+            //.OnDelete(DeleteBehavior.Restrict);
+            //  modelBuilder.Entity<EmployeesPayRolly>()
+            //.HasOne(p => p.employee)
+            //.WithMany(e => e.payRolly)
+            //.HasForeignKey(p => p.employeeid)
+            //.OnDelete(DeleteBehavior.Restrict);
+            // modelBuilder.Entity<employeeactions>()
+            //.HasOne(a => a.payRolly)
+            //.WithMany(p => p.employeeactions)
+            //.HasForeignKey(a => a.payRollyId)
+            //.OnDelete(DeleteBehavior.Cascade);
+            // علاقة Employee -> Payrolls
             modelBuilder.Entity<EmployeesPayRolly>()
-           .HasOne(p => p.employee)
-           .WithMany(e => e.payRolly)
-           .HasForeignKey(p => p.employeeid)
-           .OnDelete(DeleteBehavior.Restrict);
+                .HasOne(p => p.employee)
+                .WithMany(e => e.payRolly)
+                .HasForeignKey(p => p.employeeid)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            // علاقة Payroll -> Actions
             modelBuilder.Entity<employeeactions>()
-       .HasOne(a => a.payRolly)
-       .WithMany(p => p.employeeactions)
-       .HasForeignKey(a => a.payRollyId)
-       .OnDelete(DeleteBehavior.Cascade);
- 
+                .HasOne(a => a.payRolly)
+                .WithMany(p => p.employeeactions)
+                .HasForeignKey(a => a.payRollyId)
+                .OnDelete(DeleteBehavior.Cascade); // هنا ينفع Cascade عادي
+
+            // علاقة Employee -> SalesOrders
+            modelBuilder.Entity<salesorder>()
+                .HasOne(s => s.employee)
+                .WithMany()
+                .HasForeignKey(s => s.saler_id)
+                .OnDelete(DeleteBehavior.SetNull);
             modelBuilder.Entity<Product>().HasOne(p => p.category)
         .WithMany(c => c.products)
         .HasForeignKey(p => p.cat_id)

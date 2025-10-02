@@ -32,9 +32,9 @@ namespace webapi.Controllers
                     address = item.address,
                     salary = item.salary,
                     phone = item.phone,
-                    fullname = item.fullname
+                    fullname = item.fullname,
                 }).ToList();
-
+          
                 return Ok(dto);
             }
             catch (Exception ex)
@@ -89,6 +89,7 @@ namespace webapi.Controllers
                     salary = employee.salary,
                     fullname = employee.fullname,
                     phone = employee.phone,
+                   
                 };
 
                 return Ok(dto);
@@ -116,7 +117,7 @@ namespace webapi.Controllers
                 employee.phone = dto.phone;
                 employee.address = dto.address;
                 employee.salary = dto.salary;
-
+                
                 // Update payroll for current month/year if exists
                 int month = DateTime.UtcNow.Month;
                 int year = DateTime.UtcNow.Year;
@@ -140,6 +141,7 @@ namespace webapi.Controllers
                     phone = employee.phone,
                     address = employee.address,
                     salary = employee.salary,
+                    target=payroll.target
                 };
 
                 return Ok(result);
@@ -201,6 +203,7 @@ namespace webapi.Controllers
                     phone = employee.phone,
                     address = employee.address,
                     salary = employee.salary,
+                    target = payroll.target
                 };
 
                 return Ok(result);

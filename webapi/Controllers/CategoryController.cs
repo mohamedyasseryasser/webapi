@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using webapi.DTO;
 using webapi.models;
 using webapi.reprosity;
@@ -7,6 +8,7 @@ namespace webapi.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Roles ="admin")]
     public class CategoryController : ControllerBase
     {
         private readonly ICategoryRepository _categoryRepository;
@@ -106,7 +108,7 @@ namespace webapi.Controllers
             await _categoryRepository.AddCategoryAsync(newCategory);
             await _categoryRepository.SaveChangesAsync();
 
-            return Ok($"Category '{newCategory.name}' added successfully.");
+            return Ok($"Category '{newCategory.name}' added successfully and id is {newCategory.id}");
         }
     }
 }

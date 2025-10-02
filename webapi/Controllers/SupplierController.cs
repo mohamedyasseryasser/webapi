@@ -33,7 +33,12 @@ namespace webapi.Controllers
             var supplier = await _supplierRepo.GetByIdAsync(id);
             if (supplier == null)
                 return NotFound();
-            return Ok(supplier);
+            var dto = new supplierresponse { 
+             id=supplier.Id,
+             Name=supplier.Name,
+             Phone=supplier.Phone,
+            };
+            return Ok(dto);
         }
         [HttpPost]
         public async Task<IActionResult> Create([FromBody]SupplierDto supplier)
@@ -68,19 +73,67 @@ namespace webapi.Controllers
             return NoContent();
         }
         [HttpGet("getsupplierordetails")]
-        public async Task<IActionResult> getsupplierdetails(int id)
+        public async Task<IActionResult> getsupplierorders(int id)
         {
             var result = await _supplierRepo.getsupplierdetails(id);
             if (result==null)
             {
                 return BadRequest("supplier is not found");
             }
+            var orderdto=new List<ordersdto>();
+            foreach (var item in result.purchasingOrders)
+            {
+                orderdto.Add(new ordersdto
+                {
+                    Date = item.Date,
+                    orderid=item.id,
+                    totalamount=item.totalamount,
+                });
+            }
             var dto = new supplierdetailsdto
             {
                 supplierid = result.Id,
-
+                 ordersdtos = orderdto
             };
-            return Ok();
+            return Ok(dto);
+        }
+        [HttpGet("invoiceorder")]
+        public async Task<IActionResult> getinvoiceorder(int orderid)
+        {
+
+            var invoice = await _supplierRepo.getorderinvoice(orderid);
+
+            if (invoice == null)
+                return NotFound("Invoice not found");
+
+            var dto = new SupplierInvoiceDto
+            {
+                Id = invoice.Id,
+                SupplierId = invoice.Id,
+                TotalAmount = invoice.TotalAmount,
+                InvoiceDate = invoice.InvoiceDate,
+                IsPaid = invoice.IsPaid
+            };
+
+            return Ok(dto);
+        }
+        [HttpGet("getorderitems")]
+        public async Task<IActionResult> getorderitems(int orderid)
+        {
+            var items =await _supplierRepo.getpurchasingorderitems(orderid);
+
+            if (items == null || !items.Any())
+                return NotFound("No items found for this order");
+
+            var dtos = items.Select(i => new orderitemsresponsedto
+            {
+                ProductId=i.product_id.Value,
+                Price=i.priceforcustomer,
+                ProductName=i.product_name,
+                quantity=i.quantity,
+            }).ToList();
+
+            return Ok(dtos);
         }
         [HttpPost("createorder")]
         public async Task<IActionResult> createorder([FromBody]PurchasingOrderInputDto dto)
@@ -228,7 +281,23 @@ namespace webapi.Controllers
                 return StatusCode(500, $"Error occurred: {ex.Message}");
             }
          }
-
+        [HttpGet("getpaymentsinvoice")]
+        public async Task<IActionResult> getpayments(int invoiceid)
+        {
+            var result = await _supplierRepo.getpayments(invoiceid);
+            if (result==null)
+            {
+                return NotFound("invoice is not found");
+            }
+            var dto = result.Select(i=>new SupplierPaymentDto
+            {
+                Amount=i.Amount,
+                PaymentDate=i.PaymentDate,
+                PaymentMethod=i.PaymentMethod,
+                SupplierInvoiceId=i.SupplierInvoiceId.Value,
+            });
+            return Ok(dto);
+        }
     }
 }
    

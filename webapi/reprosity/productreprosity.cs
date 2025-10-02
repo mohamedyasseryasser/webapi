@@ -15,7 +15,7 @@ namespace webapi.reprosity
 
         public async Task<List<Product>> GetEmployeesAsync()
         {
-            return await _context.products.Include(p => p.category).ToListAsync();
+            return await _context.products.Include(p => p.category).Include(p=>p.supplier).ToListAsync();
         }
 
         public async Task<Product?> GetProductByIdAsync(int id)

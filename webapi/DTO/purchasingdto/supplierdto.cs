@@ -33,7 +33,13 @@
         public decimal PriceForCustomer { get; set; }
         public int Quantity { get; set; }
     }
-
+    public class orderitemsresponsedto
+    {
+        public int ProductId { get; set; }
+        public string ProductName { get; set; }
+        public decimal Price { get; set; }
+        public int quantity { get; set; }
+    }
     public class SupplierInvoiceDto
     {
         public int Id { get; set; }
@@ -53,8 +59,7 @@
     public class supplierdetailsdto
     {
        public int supplierid {  get; set; }
-        public List<ordersdto> orders {  get; set; }
-        public List<SupplierInvoiceDto> invoices {  get; set; }
+       public List<ordersdto> ordersdtos { get; set; }
     }
     public class ordersdto
     {

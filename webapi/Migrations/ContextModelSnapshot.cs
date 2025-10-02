@@ -850,7 +850,7 @@ namespace webapi.Migrations
                     b.HasOne("webapi.models.employees.Employee", "employee")
                         .WithMany("payRolly")
                         .HasForeignKey("employeeid")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("employee");
                 });
@@ -959,7 +959,7 @@ namespace webapi.Migrations
                     b.HasOne("webapi.models.employees.Employee", "employee")
                         .WithMany()
                         .HasForeignKey("saler_id")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("customer");
 

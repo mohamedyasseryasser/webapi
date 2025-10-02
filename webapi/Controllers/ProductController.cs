@@ -28,7 +28,24 @@ namespace webapi.Controllers
             try
             {
                 var products = await _productRepository.GetEmployeesAsync();
-                return Ok(products);
+                var dto = new List<getproductdto>();
+                foreach(var item in products)
+                {
+                    dto.Add(new getproductdto
+                    {
+                        description=item.description,
+                        cat_name=item.category.name,
+                        cat_id=item.category.id,
+                        createdAt=item.createdAt,
+                        name=item.name,
+                        price=item.price,
+                        quantitystock=item.quantitystock,
+                        size=item.size,
+                        updatedAt=item.updatedAt,
+                        supplier=item.supplier.Name
+                    });
+                }
+                return Ok(dto);
             }
             catch (Exception ex)
             {
